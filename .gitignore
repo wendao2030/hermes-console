@@ -1,0 +1,6 @@
+.env
+backend/data/
+backend/uploads/skills/*.zip
+node_modules/
+dist/
+__pycache__/
