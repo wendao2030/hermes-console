@@ -4,3 +4,7 @@ backend/uploads/skills/*.zip
 node_modules/
 dist/
 __pycache__/
+__pycache__/
+*.pyc
+backend/data/
+backend/uploads/skills/*.zip
