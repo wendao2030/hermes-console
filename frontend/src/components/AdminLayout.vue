@@ -15,7 +15,6 @@ const menuItems = [
   { key: '/', label: '仪表盘' },
   { key: '/skills', label: '技能管理' },
   { key: '/errors', label: '错误报告' },
-  { key: '/logs', label: '客户端日志' },
   { key: '/prompts', label: '🧠 Prompt 日志' },
 ]
 
