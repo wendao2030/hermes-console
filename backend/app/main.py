@@ -30,12 +30,13 @@ app.add_middleware(
 )
 
 # ── Mount routers ───────────────────────────────────────────────────
-from .routers import auth, skills, errors, logs  # noqa: E402
+from .routers import auth, skills, errors, logs, prompts  # noqa: E402
 
 app.include_router(auth.router, prefix="/api/admin")
 app.include_router(skills.router, prefix="/api/skills")
 app.include_router(errors.router, prefix="/api/errors")
 app.include_router(logs.router, prefix="/api/logs")
+app.include_router(prompts.router)
 
 
 @app.get("/api/health")

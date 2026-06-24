@@ -16,6 +16,7 @@ const router = createRouter({
         { path: 'skills', name: 'skills', component: () => import('../views/SkillsView.vue') },
         { path: 'errors', name: 'errors', component: () => import('../views/ErrorReportsView.vue') },
         { path: 'logs', name: 'logs', component: () => import('../views/ClientLogsView.vue') },
+        { path: 'prompts', name: 'prompts', component: () => import('../views/PromptsView.vue') },
       ],
       meta: { requiresAuth: true },
     },
