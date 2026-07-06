@@ -18,8 +18,8 @@ const menuItems = [
   { key: '/prompts', label: '🧠 Prompt 日志' },
 ]
 
-function onMenuClick({ key }: { key: string }) {
-  router.push(key)
+function onMenuClick({ key }: { key: string | number }) {
+  router.push(String(key))
 }
 
 onMounted(async () => {

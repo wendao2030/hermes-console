@@ -125,15 +125,21 @@ async def list_devices():
     if DATA_DIR.exists():
         for d in sorted(DATA_DIR.iterdir()):
             if d.is_dir():
-                files = sorted(d.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
-                if files:
-                    meta = _snapshot_meta(files[0])
-                    devices.append({
-                        "device_id": d.name,
-                        "total_snapshots": len(files),
-                        "last_snapshot_at": meta.get("snapshot_at", "") if meta else "",
-                        "last_model": meta.get("model", "") if meta else "",
-                    })
+                files = list(d.glob("*.json"))
+                if not files:
+                    continue
+                # Read metadata for all files to find latest conversation time
+                all_meta = [m for f in files if (m := _snapshot_meta(f)) is not None]
+                all_meta.sort(key=lambda m: m.get("snapshot_at", ""), reverse=True)
+                latest = all_meta[0] if all_meta else {}
+                devices.append({
+                    "device_id": d.name,
+                    "total_snapshots": len(files),
+                    "last_snapshot_at": latest.get("snapshot_at", ""),
+                    "last_model": latest.get("model", ""),
+                })
+    # Sort devices by latest snapshot time
+    devices.sort(key=lambda d: d.get("last_snapshot_at", ""), reverse=True)
     return {"devices": devices}
 
 
@@ -149,7 +155,7 @@ async def list_prompts(
     if not dev_dir.exists():
         return {"device_id": device_id, "total": 0, "page": page, "items": []}
 
-    all_files = sorted(dev_dir.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
+    all_files = dev_dir.glob("*.json")
     items: list[dict] = []
     for f in all_files:
         meta = _snapshot_meta(f)
@@ -159,6 +165,8 @@ async def list_prompts(
         if q and q not in meta.get("original_user_message", "").lower() and q not in meta.get("model", "").lower():
             continue
         items.append(meta)
+    # Sort by snapshot time (not file mtime, which is the upload time)
+    items.sort(key=lambda m: m.get("snapshot_at", ""), reverse=True)
 
     total = len(items)
     start = (page - 1) * size

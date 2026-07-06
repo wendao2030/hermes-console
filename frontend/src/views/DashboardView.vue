@@ -4,7 +4,6 @@ import { Card, Row, Col, Statistic } from 'ant-design-vue'
 import { CodeOutlined, BugOutlined, FileTextOutlined, CloudUploadOutlined } from '@ant-design/icons-vue'
 import { fetchSkills } from '../api/skills'
 import { fetchErrors } from '../api/errors'
-import { fetchLogs } from '../api/logs'
 
 const skillCount = ref(0)
 const errorCount = ref(0)
@@ -35,7 +34,7 @@ onMounted(async () => {
       </Col>
       <Col :span="6">
         <Card hoverable>
-          <Statistic title="错误报告" :value="errorCount" value-style="color:#cf1322">
+          <Statistic title="错误报告" :value="errorCount" :value-style="{ color: '#cf1322' }">
             <template #prefix><BugOutlined /></template>
           </Statistic>
         </Card>

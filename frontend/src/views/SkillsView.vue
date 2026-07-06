@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { Table, Button, Modal, Tag, Popconfirm, message, Upload } from 'ant-design-vue'
-import { PlusOutlined, InboxOutlined, DeleteOutlined, DownloadOutlined } from '@ant-design/icons-vue'
+import { ref, computed, onMounted } from 'vue'
+import { Table, Button, Modal, Tag, Popconfirm, Input, Space, message, Upload } from 'ant-design-vue'
+import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 import type { SkillItem } from '../api/skills'
 import { fetchSkills, deleteSkill } from '../api/skills'
 import client from '../api/client'
@@ -12,6 +12,22 @@ const showUpload = ref(false)
 const uploading = ref(false)
 const uploadResults = ref<any[]>([])
 const fileList = ref<any[]>([])
+
+// Search filters
+const searchName = ref('')
+const searchTitle = ref('')
+const searchCategory = ref('')
+
+const filteredSkills = computed(() => {
+  let list = skills.value
+  const n = searchName.value.trim().toLowerCase()
+  const t = searchTitle.value.trim().toLowerCase()
+  const c = searchCategory.value.trim().toLowerCase()
+  if (n) list = list.filter(s => (s.name || '').toLowerCase().includes(n))
+  if (t) list = list.filter(s => (s.title || '').toLowerCase().includes(t))
+  if (c) list = list.filter(s => (s.category || '').toLowerCase().includes(c))
+  return list
+})
 
 const columns = [
   { title: '标识', dataIndex: 'name', key: 'name', width: 160 },
@@ -60,11 +76,20 @@ onMounted(loadSkills)
 <template>
   <div>
     <div class="page-header">
-      <h2 style="margin:0">技能管理</h2>
+      <h2 style="margin:0">技能管理 <span style="font-size:14px;color:#999;font-weight:400">共 {{ skills.length }} 个技能</span></h2>
       <Button type="primary" @click="showUpload = true"><PlusOutlined /> 批量上传</Button>
     </div>
 
-    <Table :columns="columns" :dataSource="skills" :loading="loading" rowKey="id"
+    <Space style="margin-bottom:16px;" size="middle">
+      <Input v-model:value="searchName" placeholder="搜索标识..." allowClear style="width:160px" />
+      <Input v-model:value="searchTitle" placeholder="搜索标题..." allowClear style="width:180px" />
+      <Input v-model:value="searchCategory" placeholder="搜索分类..." allowClear style="width:140px" />
+      <span v-if="filteredSkills.length !== skills.length" style="font-size:12px;color:#999;">
+        筛选: {{ filteredSkills.length }} / {{ skills.length }}
+      </span>
+    </Space>
+
+    <Table :columns="columns" :dataSource="filteredSkills" :loading="loading" rowKey="id"
       :pagination="{ pageSize: 20 }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">
