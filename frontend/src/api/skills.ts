@@ -10,9 +10,11 @@ export interface SkillItem {
   downloads: number
 }
 
-export async function fetchSkills(): Promise<SkillItem[]> {
-  const { data } = await client.get('/skills/square')
-  return data
+export async function fetchSkills(page = 1, size = 20, search = ''): Promise<{ items: SkillItem[]; total: number }> {
+  const params: any = { page, size }
+  if (search) params.search = search
+  const { data, headers } = await client.get('/skills/square', { params })
+  return { items: data || [], total: parseInt(headers['x-total-count'] || '0') }
 }
 
 export async function uploadSkill(form: FormData): Promise<void> {

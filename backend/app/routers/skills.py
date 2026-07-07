@@ -4,8 +4,9 @@ import zipfile
 import yaml
 import io
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
-from fastapi.responses import FileResponse
-from sqlalchemy import select, desc
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import select, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
@@ -59,10 +60,26 @@ def _parse_skill_zip(content: bytes) -> dict:
 
 
 @router.get("/square", response_model=list[SkillSquareItem])
-async def list_square_skills(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Skill).order_by(desc(Skill.created_at)))
+async def list_square_skills(
+    page: int = 1,
+    size: int = 20,
+    search: str = "",
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(Skill).order_by(desc(Skill.created_at))
+    if search:
+        q = f"%{search}%"
+        stmt = stmt.where(
+            Skill.name.ilike(q) | Skill.title.ilike(q) | Skill.category.ilike(q)
+        )
+    # Count total
+    count_stmt = select(func.count()).select_from(stmt.subquery())
+    total = (await db.execute(count_stmt)).scalar() or 0
+    # Paginate
+    offset = (page - 1) * size
+    result = await db.execute(stmt.offset(offset).limit(size))
     skills = result.scalars().all()
-    return [
+    items = [
         SkillSquareItem(
             id=s.id, name=s.name, title=s.title,
             category=s.category, description=s.description,
@@ -70,6 +87,12 @@ async def list_square_skills(db: AsyncSession = Depends(get_db)):
         )
         for s in skills
     ]
+    # Return with total in header (clients can read X-Total-Count)
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        content=jsonable_encoder(items),
+        headers={"X-Total-Count": str(total)},
+    )
 
 
 @router.get("/{skill_id}/download")

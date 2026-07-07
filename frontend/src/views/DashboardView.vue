@@ -12,11 +12,11 @@ const logCount = ref(0)
 onMounted(async () => {
   try {
     const skills = await fetchSkills()
-    skillCount.value = skills.length
+    skillCount.value = skills.total
   } catch { /* empty */ }
   try {
     const errors = await fetchErrors(1, 1)
-    errorCount.value = errors.length > 0 ? 999 : 0 // just show if any exist
+    errorCount.value = errors.length > 0 ? 999 : 0
   } catch { /* empty */ }
 })
 </script>

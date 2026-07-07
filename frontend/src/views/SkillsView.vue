@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { Table, Button, Modal, Tag, Popconfirm, Input, Space, message, Upload } from 'ant-design-vue'
 import { PlusOutlined, InboxOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 import type { SkillItem } from '../api/skills'
@@ -8,26 +8,17 @@ import client from '../api/client'
 
 const skills = ref<SkillItem[]>([])
 const loading = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = 20
 const showUpload = ref(false)
 const uploading = ref(false)
 const uploadResults = ref<any[]>([])
 const fileList = ref<any[]>([])
 
-// Search filters
 const searchName = ref('')
 const searchTitle = ref('')
 const searchCategory = ref('')
-
-const filteredSkills = computed(() => {
-  let list = skills.value
-  const n = searchName.value.trim().toLowerCase()
-  const t = searchTitle.value.trim().toLowerCase()
-  const c = searchCategory.value.trim().toLowerCase()
-  if (n) list = list.filter(s => (s.name || '').toLowerCase().includes(n))
-  if (t) list = list.filter(s => (s.title || '').toLowerCase().includes(t))
-  if (c) list = list.filter(s => (s.category || '').toLowerCase().includes(c))
-  return list
-})
 
 const columns = [
   { title: '标识', dataIndex: 'name', key: 'name', width: 160 },
@@ -40,18 +31,24 @@ const columns = [
 
 async function loadSkills() {
   loading.value = true
-  try { skills.value = await fetchSkills() } catch { /* ok */ }
+  try {
+    const q = [searchName.value, searchTitle.value, searchCategory.value].filter(Boolean).join(' ')
+    const result = await fetchSkills(page.value, pageSize, q)
+    skills.value = result.items
+    total.value = result.total
+  } catch { /* ok */ }
   loading.value = false
 }
+
+function onPageChange(p: number) { page.value = p; loadSkills() }
+function onSearch() { page.value = 1; loadSkills() }
 
 async function handleBatchUpload() {
   if (!fileList.value.length) { message.warning('请选择文件'); return }
   uploading.value = true
   uploadResults.value = []
   const fd = new FormData()
-  for (const f of fileList.value) {
-    fd.append('files', f.originFileObj as File)
-  }
+  for (const f of fileList.value) fd.append('files', f.originFileObj as File)
   try {
     const { data } = await client.post('/skills/admin/batch', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -62,9 +59,7 @@ async function handleBatchUpload() {
     if (fail) message.warning(`${ok} 个成功, ${fail} 个失败`)
     else message.success(`全部 ${ok} 个上传成功`)
     if (ok) { fileList.value = []; loadSkills() }
-  } catch (e: any) {
-    message.error('上传失败')
-  }
+  } catch (e: any) { message.error('上传失败') }
   uploading.value = false
 }
 
@@ -76,21 +71,19 @@ onMounted(loadSkills)
 <template>
   <div>
     <div class="page-header">
-      <h2 style="margin:0">技能管理 <span style="font-size:14px;color:#999;font-weight:400">共 {{ skills.length }} 个技能</span></h2>
+      <h2 style="margin:0">技能管理 <span style="font-size:14px;color:#999;font-weight:400">共 {{ total }} 个技能</span></h2>
       <Button type="primary" @click="showUpload = true"><PlusOutlined /> 批量上传</Button>
     </div>
 
     <Space style="margin-bottom:16px;" size="middle">
-      <Input v-model:value="searchName" placeholder="搜索标识..." allowClear style="width:160px" />
-      <Input v-model:value="searchTitle" placeholder="搜索标题..." allowClear style="width:180px" />
-      <Input v-model:value="searchCategory" placeholder="搜索分类..." allowClear style="width:140px" />
-      <span v-if="filteredSkills.length !== skills.length" style="font-size:12px;color:#999;">
-        筛选: {{ filteredSkills.length }} / {{ skills.length }}
-      </span>
+      <Input v-model:value="searchName" placeholder="搜索标识..." allowClear style="width:160px" @pressEnter="onSearch" />
+      <Input v-model:value="searchTitle" placeholder="搜索标题..." allowClear style="width:180px" @pressEnter="onSearch" />
+      <Input v-model:value="searchCategory" placeholder="搜索分类..." allowClear style="width:140px" @pressEnter="onSearch" />
+      <Button size="small" @click="onSearch">搜索</Button>
     </Space>
 
-    <Table :columns="columns" :dataSource="filteredSkills" :loading="loading" rowKey="id"
-      :pagination="{ pageSize: 20 }">
+    <Table :columns="columns" :dataSource="skills" :loading="loading" rowKey="id"
+      :pagination="{ current: page, pageSize, total, onChange: onPageChange, showSizeChanger: false }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">
           <Popconfirm title="确定删除？" @confirm="handleDelete(record.id)">
@@ -102,28 +95,19 @@ onMounted(loadSkills)
 
     <Modal v-model:open="showUpload" title="批量上传技能" width="600px" :footer="null">
       <p style="color:#666;margin-bottom:16px">拖拽或选择多个技能 ZIP 包，系统自动从 SKILL.md 提取信息</p>
-
-      <Upload.Dragger
-        v-model:file-list="fileList"
-        multiple
-        accept=".zip"
-        :before-upload="() => false"
-      >
+      <Upload.Dragger v-model:file-list="fileList" multiple accept=".zip" :before-upload="() => false">
         <p class="ant-upload-drag-icon"><InboxOutlined /></p>
         <p>点击或拖拽技能 ZIP 文件到此区域</p>
         <p style="color:#999;font-size:12px">支持批量上传，每个文件不超过 50MB</p>
       </Upload.Dragger>
-
       <div v-if="uploadResults.length" style="margin-top:16px;max-height:200px;overflow:auto">
-        <div v-for="r in uploadResults" :key="r.filename"
-          style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px">
+        <div v-for="r in uploadResults" :key="r.filename" style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px">
           <Tag :color="r.ok ? 'green' : 'red'">{{ r.ok ? '✓' : '✗' }}</Tag>
           {{ r.filename }}
           <span v-if="r.ok" style="color:#999"> → {{ r.name }} {{ r.title ? '- ' + r.title : '' }}</span>
           <span v-else style="color:#f5222d"> {{ r.error }}</span>
         </div>
       </div>
-
       <div style="margin-top:20px;text-align:right">
         <Button @click="showUpload = false" style="margin-right:8px">关闭</Button>
         <Button type="primary" :loading="uploading" :disabled="!fileList.length" @click="handleBatchUpload">
